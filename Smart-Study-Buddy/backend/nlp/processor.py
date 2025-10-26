@@ -9,11 +9,10 @@ import torch
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Global variables
+# Global variables for session management
 model: Optional[SentenceTransformer] = None
 EMB_DIM: Optional[int] = None
-INDEX = None
-DOCS: List[Dict] = []
+SESSIONS: Dict[str, Dict] = {}  # session_id -> {'index': faiss_index, 'docs': docs}
 
 def initialize_model() -> None:
     """Initialize the embedding model safely"""
@@ -28,28 +27,36 @@ def initialize_model() -> None:
 
 def cleanup() -> None:
     """Cleanup resources"""
-    global model, INDEX, DOCS
+    global model, SESSIONS
     try:
         # Clear CUDA cache if using GPU
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
-        
-        # Clear FAISS index
-        if INDEX is not None:
-            INDEX.reset()
-            INDEX = None
-        
-        # Clear documents
-        DOCS.clear()
-        
+
+        # Clear all sessions
+        for session_id, session_data in SESSIONS.items():
+            if 'index' in session_data and session_data['index'] is not None:
+                session_data['index'].reset()
+        SESSIONS.clear()
+
         # Clear model
         if model is not None:
             del model
             model = None
-            
+
         logger.info("Cleanup completed successfully")
     except Exception as e:
         logger.error(f"Error during cleanup: {str(e)}")
+
+def get_session_data(session_id: str) -> Dict:
+    """Get or create session data"""
+    if session_id not in SESSIONS:
+        SESSIONS[session_id] = {'index': None, 'docs': []}
+    return SESSIONS[session_id]
+
+def set_session_data(session_id: str, index, docs: List[Dict]) -> None:
+    """Set session data"""
+    SESSIONS[session_id] = {'index': index, 'docs': docs}
 
 # Initialize model on module load
 try:
@@ -113,14 +120,17 @@ def extract_and_embed(pdf_bytes: bytes) -> Tuple[List[Dict], np.ndarray]:
     """Process PDF from bytes to chunks and embeddings."""
     # Extract text from PDF
     pages = extract_text_from_pdf(pdf_bytes)
-    
+
     # Create chunks
     chunks = chunk_texts(pages)
-    
+
+    if not chunks:
+        raise ValueError("No text chunks could be extracted from the PDF")
+
     # Create embeddings
-    chunk_texts = [chunk["text"] for chunk in chunks]
-    embeddings = build_embeddings(chunk_texts)
-    
+    chunk_texts_list = [chunk["text"] for chunk in chunks]
+    embeddings = build_embeddings(chunk_texts_list)
+
     return chunks, embeddings
 
 def embed_query(query: str) -> np.ndarray:

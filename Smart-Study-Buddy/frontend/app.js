@@ -10,6 +10,20 @@ const uploadStatus = document.getElementById("uploadStatus");
 const sourcesList = document.getElementById("sourcesList");
 const sampleQuestions = document.getElementById("sampleQuestions");
 
+// Session management
+let sessionId =
+  localStorage.getItem("smartStudySessionId") || generateSessionId();
+localStorage.setItem("smartStudySessionId", sessionId);
+
+function generateSessionId() {
+  return (
+    "session_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9)
+  );
+}
+
+// Debug logging
+console.log("Session ID:", sessionId);
+
 // Sample questions for demo
 const SAMPLE_QUESTIONS = [
   "What are the main topics covered in this document?",
@@ -72,16 +86,32 @@ async function handleFile(file) {
   formData.append("file", file);
 
   try {
+    console.log("Uploading PDF with session ID:", sessionId);
     const response = await fetch(`${API_URL}/upload_pdf`, {
       method: "POST",
+      headers: {
+        "X-Session-ID": sessionId,
+      },
       body: formData,
     });
 
+    console.log("Upload response status:", response.status);
     if (!response.ok) {
-      throw new Error("Upload failed");
+      const errorData = await response.json().catch(() => ({}));
+      console.error("Upload error:", errorData);
+      throw new Error(errorData.detail || "Upload failed");
     }
 
     const data = await response.json();
+    console.log("Upload success data:", data);
+
+    // Update session ID if provided by server
+    if (data.session_id && data.session_id !== sessionId) {
+      sessionId = data.session_id;
+      localStorage.setItem("smartStudySessionId", sessionId);
+      console.log("Updated session ID to:", sessionId);
+    }
+
     uploadStatus.textContent = `Success! Processed ${data.chunks} chunks from ${data.pages} pages.`;
     uploadStatus.className = "status success";
     questionInput.disabled = false;
@@ -93,7 +123,7 @@ async function handleFile(file) {
     );
   } catch (error) {
     console.error("Error:", error);
-    uploadStatus.textContent = "Failed to upload PDF. Please try again.";
+    uploadStatus.textContent = `Failed to upload PDF: ${error.message}`;
     uploadStatus.className = "status error";
   }
 }
@@ -102,6 +132,7 @@ async function askQuestion() {
   const question = questionInput.value.trim();
   if (!question) return;
 
+  console.log("Asking question with session ID:", sessionId);
   addMessage("User", question);
   questionInput.value = "";
   askButton.disabled = true;
@@ -112,6 +143,7 @@ async function askQuestion() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "X-Session-ID": sessionId,
       },
       body: JSON.stringify({
         question: question,
@@ -119,19 +151,20 @@ async function askQuestion() {
       }),
     });
 
+    console.log("Ask response status:", response.status);
     if (!response.ok) {
-      throw new Error("Failed to get answer");
+      const errorData = await response.json().catch(() => ({}));
+      console.error("Ask error:", errorData);
+      throw new Error(errorData.detail || "Failed to get answer");
     }
 
     const data = await response.json();
+    console.log("Ask success data:", data);
     addMessage("Assistant", data.answer);
     updateSources(data.sources);
   } catch (error) {
     console.error("Error:", error);
-    addMessage(
-      "System",
-      "Sorry, I encountered an error processing your question."
-    );
+    addMessage("System", `Sorry, I encountered an error: ${error.message}`);
   } finally {
     askButton.disabled = false;
     questionInput.disabled = false;
@@ -163,4 +196,5 @@ function updateSources(sources) {
         `;
     sourcesList.appendChild(sourceDiv);
   });
+
 }
