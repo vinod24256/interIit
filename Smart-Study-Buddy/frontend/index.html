@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Study Buddy</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Smart Study Buddy</h1>
+        <p>Upload your study material and ask questions!</p>
+      </header>
+
+      <main>
+        <section class="upload-section">
+          <h2>Upload PDF</h2>
+          <div class="upload-area" id="dropZone">
+            <input type="file" id="fileInput" accept=".pdf" hidden />
+            <label for="fileInput" class="upload-button"
+              >Choose File or Drag & Drop</label
+            >
+            <p id="fileName"></p>
+          </div>
+        </section>
+
+        <section class="chat-section" id="chatSection">
+          <h2>Ask Questions</h2>
+          <div class="chat-container">
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-input">
+              <input
+                type="text"
+                id="questionInput"
+                placeholder="Type your question here..."
+                disabled
+              />
+              <button id="askButton" disabled>Ask</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
